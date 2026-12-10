@@ -10,7 +10,6 @@ interface MemberRecord {
   updatedAt: string;
 }
 
-// 16유형별 환상의 짝꿍 / 대환장 콤비 MBTI 매칭 테이블
 const MBTI_MATCH_MAP: Record<string, { good: string[]; bad: string[] }> = {
   ESTJ: { good: ["ISFJ", "ISTJ", "ESFJ"], bad: ["INFP", "ENFP"] },
   ESTP: { good: ["ESFP", "ISFJ", "ISTJ"], bad: ["INTJ", "INFJ"] },
@@ -64,7 +63,6 @@ export default function Home() {
   const [loadingMembers, setLoadingMembers] = useState<boolean>(false);
   const savedOnceRef = useRef<boolean>(false);
 
-  // 기존 참여자 목록 불러오기
   const fetchMembers = async () => {
     try {
       setLoadingMembers(true);
@@ -84,6 +82,11 @@ export default function Home() {
     setActiveQuestions(getRandom20Questions());
     setSubtitle(getRandomSubtitle());
     fetchMembers();
+
+    // 안드로이드 PWA 앱 설치를 위한 서비스 워커 등록
+    if (typeof window !== "undefined" && "serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(console.error);
+    }
 
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
@@ -115,7 +118,6 @@ export default function Home() {
     const nextStep = step + 1;
     setStep(nextStep);
 
-    // 20번째 마지막 문제 답을 누른 직후 DB에 결과 저장
     const totalQ = activeQuestions.length || 20;
     if (nextStep > totalQ && !sharedResult && userName.trim() && !savedOnceRef.current) {
       savedOnceRef.current = true;
@@ -182,8 +184,11 @@ export default function Home() {
   const progress = step > 0 && step <= totalQ ? (step / totalQ) * 100 : 0;
   const currentDisplayName = sharedName || userName.trim();
 
-  // 내 MBTI 기준 실제 참여자 중 환상의 짝꿍 / 대환장 콤비 필터링
-  const otherMembers = members.filter((m) => m.name !== currentDisplayName);
+  // 동일 이름 중복 방지를 위해 이름으로 1차 고유화 후 매칭
+  const uniqueMembers = Array.from(
+    new Map(members.map((m) => [m.name, m])).values()
+  );
+  const otherMembers = uniqueMembers.filter((m) => m.name !== currentDisplayName);
   const matchRule = finalType ? MBTI_MATCH_MAP[finalType] : null;
   const goodMatchedMembers = matchRule
     ? otherMembers.filter((m) => matchRule.good.includes(m.mbti))
@@ -214,7 +219,7 @@ export default function Home() {
       {step === 0 && (
         <div className="w-full max-w-md my-auto flex flex-col items-center text-center px-2 py-2">
           <span className="inline-block px-4 py-1 bg-indigo-200 text-indigo-950 text-xs font-black rounded-full mb-3.5 shadow-md tracking-tight">
-            요놈스 전용 · {members.length}명 참여 완료
+            요놈스 전용
           </span>
 
           <h1
@@ -378,12 +383,9 @@ export default function Home() {
 
             {/* 실시간 요놈스 멤버 궁합 매칭 박스 */}
             <div className="bg-indigo-50/70 border border-indigo-100 p-3.5 rounded-2xl mb-4 text-left">
-              <div className="flex items-center justify-between mb-2">
+              <div className="mb-2">
                 <span className="text-xs font-black text-indigo-900">
                   🎯 실시간 요놈스 멤버 궁합 매칭
-                </span>
-                <span className="text-[11px] font-bold text-indigo-600">
-                  총 {members.length}명 등록됨
                 </span>
               </div>
 
@@ -409,7 +411,7 @@ export default function Home() {
                       </div>
                     ) : (
                       <span className="text-slate-500 block">
-                        아직 찰떡 유형({matchRule?.good.join(", ")}) 참여자가 없어요. 단톡방에 공유해서 찾아보세요!
+                        아직 찰떡 유형({matchRule?.good.join(", ")}) 멤버가 없어요. 단톡방에 공유해서 찾아보세요!
                       </span>
                     )}
                     <span className="text-[11px] text-slate-400 block mt-1">
@@ -435,7 +437,7 @@ export default function Home() {
                       </div>
                     ) : (
                       <span className="text-slate-500 block">
-                        아직 상극 유형({matchRule?.bad.join(", ")}) 참여자가 안 나타났습니다 (평화 유지 중!)
+                        아직 상극 유형({matchRule?.bad.join(", ")}) 멤버가 안 나타났습니다 (평화 유지 중!)
                       </span>
                     )}
                     <span className="text-[11px] text-slate-400 block mt-1">
@@ -443,14 +445,14 @@ export default function Home() {
                     </span>
                   </div>
 
-                  {/* 지금까지 참여한 전체 멤버 배지 목록 */}
-                  {members.length > 0 && (
+                  {/* 멤버별 대표 유형 배지 목록 (중복 없이 1인 1표기) */}
+                  {uniqueMembers.length > 0 && (
                     <div className="pt-1.5 border-t border-indigo-100">
                       <span className="text-[11px] font-bold text-slate-500 block mb-1.5">
-                        📋 지금까지 테스트 완료한 멤버 ({members.length}명)
+                        📋 요놈스 멤버 성향 현황
                       </span>
                       <div className="flex flex-wrap gap-1">
-                        {members.map((m) => (
+                        {uniqueMembers.map((m) => (
                           <span
                             key={m.name}
                             className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${
