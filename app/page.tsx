@@ -47,6 +47,14 @@ function getRandomSubtitle(): string {
   return introSubtitles[idx];
 }
 
+// 점수 기반 퍼센트 계산 (둘 다 0점이거나 동률이면 50:50)
+function getPercent(a: number, b: number): [number, number] {
+  const total = a + b;
+  if (total === 0) return [50, 50];
+  const pctA = Math.round((a / total) * 100);
+  return [pctA, 100 - pctA];
+}
+
 export default function Home() {
   const [activeQuestions, setActiveQuestions] = useState<Question[]>([]);
   const [subtitle, setSubtitle] = useState<string>(introSubtitles[0]);
@@ -83,7 +91,6 @@ export default function Home() {
     setSubtitle(getRandomSubtitle());
     fetchMembers();
 
-    // 안드로이드 PWA 앱 설치를 위한 서비스 워커 등록
     if (typeof window !== "undefined" && "serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(console.error);
     }
@@ -110,10 +117,14 @@ export default function Home() {
     setStep(1);
   };
 
+  // type이 "NEUTRAL"이면 점수 변동 없이 다음 문항으로 이동
   const handleAnswer = (type: string) => {
-    const letter = type as MbtiLetter;
-    const nextScores = { ...scores, [letter]: scores[letter] + 1 };
-    setScores(nextScores);
+    const nextScores = { ...scores };
+    if (type !== "NEUTRAL") {
+      const letter = type as MbtiLetter;
+      nextScores[letter] = nextScores[letter] + 1;
+      setScores(nextScores);
+    }
 
     const nextStep = step + 1;
     setStep(nextStep);
@@ -184,7 +195,6 @@ export default function Home() {
   const progress = step > 0 && step <= totalQ ? (step / totalQ) * 100 : 0;
   const currentDisplayName = sharedName || userName.trim();
 
-  // 동일 이름 중복 방지를 위해 이름으로 1차 고유화 후 매칭
   const uniqueMembers = Array.from(
     new Map(members.map((m) => [m.name, m])).values()
   );
@@ -196,6 +206,20 @@ export default function Home() {
   const badMatchedMembers = matchRule
     ? otherMembers.filter((m) => matchRule.bad.includes(m.mbti))
     : [];
+
+  // 4개 지표 퍼센트 데이터 (공유 링크로 들어온 경우에는 표시 생략)
+  const [ePct, iPct] = getPercent(scores.E, scores.I);
+  const [sPct, nPct] = getPercent(scores.S, scores.N);
+  const [tPct, fPct] = getPercent(scores.T, scores.F);
+  const [jPct, pPct] = getPercent(scores.J, scores.P);
+  const hasScoreData = !sharedResult && Object.values(scores).some((v) => v > 0);
+
+  const traitBars = [
+    { leftLabel: "외향 E", rightLabel: "내향 I", leftPct: ePct, rightPct: iPct, color: "bg-amber-500" },
+    { leftLabel: "감각 S", rightLabel: "직관 N", leftPct: sPct, rightPct: nPct, color: "bg-emerald-500" },
+    { leftLabel: "사고 T", rightLabel: "감정 F", leftPct: tPct, rightPct: fPct, color: "bg-sky-500" },
+    { leftLabel: "판단 J", rightLabel: "인식 P", leftPct: jPct, rightPct: pPct, color: "bg-indigo-500" },
+  ];
 
   return (
     <main
@@ -236,7 +260,6 @@ export default function Home() {
             <span className="text-3xl sm:text-4xl">🍻</span>
           </div>
 
-          {/* 중앙 원주형 캐리커처 카드 + 말풍선 */}
           <div className="relative mb-6 flex flex-col items-center">
             <div className="absolute -inset-2 bg-amber-400/20 rounded-[2.2rem] blur-xl pointer-events-none" />
 
@@ -258,7 +281,6 @@ export default function Home() {
             </div>
           </div>
 
-          {/* 랜덤 위트 서브 문구 */}
           <p
             style={{ color: "#e2e8f0" }}
             className="text-sm sm:text-[15px] mb-5 leading-relaxed break-keep whitespace-pre-line min-h-[44px] flex items-center justify-center font-medium"
@@ -266,7 +288,6 @@ export default function Home() {
             {subtitle}
           </p>
 
-          {/* 이름 입력칸 */}
           <div className="w-full mb-3">
             <input
               type="text"
@@ -309,7 +330,7 @@ export default function Home() {
         </div>
       )}
 
-      {/* 2. 질문 진행 화면 */}
+      {/* 2. 질문 진행 화면 (3지선다: A / 애매해요 / B) */}
       {step > 0 && step <= totalQ && activeQuestions[step - 1] && (
         <div className="w-full max-w-md my-auto bg-white rounded-3xl shadow-2xl p-6 sm:p-8 text-center relative overflow-hidden">
           <div className="w-full bg-slate-100 h-2 rounded-full mb-4 overflow-hidden">
@@ -333,20 +354,34 @@ export default function Home() {
           </h2>
 
           <div className="space-y-3">
-            {activeQuestions[step - 1].options.map((option, idx) => (
-              <button
-                key={idx}
-                onClick={() => handleAnswer(option.type)}
-                className="w-full p-4 text-left border-2 border-slate-200 active:border-indigo-600 active:bg-indigo-50 sm:hover:border-indigo-500 sm:hover:bg-indigo-50/70 active:scale-[0.99] rounded-2xl transition text-slate-700 font-semibold text-[14px] sm:text-[15px] leading-snug break-keep cursor-pointer touch-manipulation"
-              >
-                {option.text}
-              </button>
-            ))}
+            {/* 첫 번째 선택지 (A) */}
+            <button
+              onClick={() => handleAnswer(activeQuestions[step - 1].options[0].type)}
+              className="w-full p-4 text-left border-2 border-slate-200 active:border-indigo-600 active:bg-indigo-50 sm:hover:border-indigo-500 sm:hover:bg-indigo-50/70 active:scale-[0.99] rounded-2xl transition text-slate-700 font-semibold text-[14px] sm:text-[15px] leading-snug break-keep cursor-pointer touch-manipulation"
+            >
+              {activeQuestions[step - 1].options[0].text}
+            </button>
+
+            {/* 가운데 중립 선택지 (애매한 경우) */}
+            <button
+              onClick={() => handleAnswer("NEUTRAL")}
+              className="w-full py-3 px-4 text-center border-2 border-dashed border-slate-300 bg-slate-50 active:border-amber-500 active:bg-amber-50 sm:hover:border-slate-400 sm:hover:bg-slate-100 active:scale-[0.99] rounded-2xl transition text-slate-500 font-bold text-[13.5px] cursor-pointer touch-manipulation"
+            >
+              🤔 애매해요 / 상황에 따라 달라요
+            </button>
+
+            {/* 두 번째 선택지 (B) */}
+            <button
+              onClick={() => handleAnswer(activeQuestions[step - 1].options[1].type)}
+              className="w-full p-4 text-left border-2 border-slate-200 active:border-indigo-600 active:bg-indigo-50 sm:hover:border-indigo-500 sm:hover:bg-indigo-50/70 active:scale-[0.99] rounded-2xl transition text-slate-700 font-semibold text-[14px] sm:text-[15px] leading-snug break-keep cursor-pointer touch-manipulation"
+            >
+              {activeQuestions[step - 1].options[1].text}
+            </button>
           </div>
         </div>
       )}
 
-      {/* 3. 결과 화면 (캐리커처 + 위인 분석 + 실시간 요놈스 궁합 매칭) */}
+      {/* 3. 결과 화면 (캐리커처 + 성향 퍼센트 그래프 + 위인 분석 + 실시간 궁합 매칭) */}
       {step > totalQ && finalType && results[finalType] && (
         <div className="w-full max-w-md my-auto bg-white rounded-3xl shadow-2xl p-6 sm:p-7 text-center relative overflow-hidden">
           <div className="py-1">
@@ -377,6 +412,33 @@ export default function Home() {
               "{results[finalType].nickname}"
             </h2>
 
+            {/* 내 성향 강도(%) 막대그래프 */}
+            {hasScoreData && (
+              <div className="bg-slate-50 border border-slate-200/80 p-3.5 rounded-2xl mb-4 text-left space-y-2.5">
+                <span className="text-xs font-black text-slate-700 block">
+                  📊 나의 요놈스 성향 그래프
+                </span>
+                {traitBars.map((bar) => (
+                  <div key={bar.leftLabel} className="space-y-1">
+                    <div className="flex justify-between text-[11px] font-bold">
+                      <span className={bar.leftPct >= bar.rightPct ? "text-slate-900" : "text-slate-400"}>
+                        {bar.leftLabel} {bar.leftPct}%
+                      </span>
+                      <span className={bar.rightPct > bar.leftPct ? "text-slate-900" : "text-slate-400"}>
+                        {bar.rightPct}% {bar.rightLabel}
+                      </span>
+                    </div>
+                    <div className="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden flex">
+                      <div
+                        className={`${bar.color} h-full transition-all duration-500`}
+                        style={{ width: `${bar.leftPct}%` }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
             <div className="bg-slate-50 border border-slate-100 p-3.5 rounded-2xl mb-4 text-left text-[13px] sm:text-sm text-slate-700 leading-relaxed break-keep">
               {results[finalType].desc}
             </div>
@@ -393,7 +455,6 @@ export default function Home() {
                 <p className="text-xs text-slate-500 py-2">멤버 데이터 불러오는 중...</p>
               ) : (
                 <div className="space-y-2 text-xs">
-                  {/* 환상의 짝꿍 매칭 */}
                   <div className="bg-white p-2.5 rounded-xl border border-emerald-200/80">
                     <span className="font-bold text-emerald-700 block mb-1">
                       👍 지금 우리 모임 중 환상의 캠핑 짝꿍
@@ -419,7 +480,6 @@ export default function Home() {
                     </span>
                   </div>
 
-                  {/* 대환장 콤비 매칭 */}
                   <div className="bg-white p-2.5 rounded-xl border border-rose-200/80">
                     <span className="font-bold text-rose-700 block mb-1">
                       💥 지금 우리 모임 중 환장의 대환장 콤비
@@ -445,7 +505,6 @@ export default function Home() {
                     </span>
                   </div>
 
-                  {/* 멤버별 대표 유형 배지 목록 (중복 없이 1인 1표기) */}
                   {uniqueMembers.length > 0 && (
                     <div className="pt-1.5 border-t border-indigo-100">
                       <span className="text-[11px] font-bold text-slate-500 block mb-1.5">
@@ -489,7 +548,6 @@ export default function Home() {
         </div>
       )}
 
-      {/* 하단 제작자 크레딧 */}
       <footer style={{ color: "#94a3b8" }} className="mt-5 text-xs text-center">
         Made by <span style={{ color: "#e2e8f0" }} className="font-semibold">전정제</span> · 요놈스 전용
       </footer>
