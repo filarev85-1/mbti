@@ -530,22 +530,21 @@ export default function Home() {
               )}
             </div>
 
-            <div className="space-y-2.5">
+            <div className="space-y-3">
+            {activeQuestions[step - 1].options.map((option, idx) => (
               <button
-                onClick={() => copyShareLink(finalType)}
-                className="w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white font-bold rounded-xl transition cursor-pointer text-sm shadow-md shadow-indigo-100"
+                key={idx}
+                onClick={() => handleAnswer(option.type)}
+                className={
+                  option.type === "NEUTRAL"
+                    ? "w-full p-3.5 text-left border-2 border-dashed border-slate-300 bg-slate-50 active:border-amber-500 active:bg-amber-50 sm:hover:border-slate-400 sm:hover:bg-slate-100 active:scale-[0.99] rounded-2xl transition text-slate-600 font-semibold text-[13.5px] sm:text-[14.5px] leading-snug break-keep cursor-pointer touch-manipulation"
+                    : "w-full p-4 text-left border-2 border-slate-200 active:border-indigo-600 active:bg-indigo-50 sm:hover:border-indigo-500 sm:hover:bg-indigo-50/70 active:scale-[0.99] rounded-2xl transition text-slate-700 font-semibold text-[14px] sm:text-[15px] leading-snug break-keep cursor-pointer touch-manipulation"
+                }
               >
-                {copied ? "✅ 복사 완료! 요놈스 단톡방에 붙여넣으세요" : "🔗 내 결과 링크 복사해서 단톡방에 공유하기"}
+                {option.text}
               </button>
-              <button
-                onClick={resetTest}
-                className="w-full py-3 bg-slate-100 hover:bg-slate-200 active:scale-[0.98] text-slate-700 font-bold rounded-xl transition cursor-pointer text-sm"
-              >
-                {sharedResult ? "나도 테스트 해보기 (랜덤 20문항)" : "새로운 20문항으로 다시 하기 🔄"}
-              </button>
-            </div>
+            ))}
           </div>
-        </div>
       )}
 
       <footer style={{ color: "#94a3b8" }} className="mt-5 text-xs text-center">
