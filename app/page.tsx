@@ -47,7 +47,6 @@ function getRandomSubtitle(): string {
   return introSubtitles[idx];
 }
 
-// 점수 기반 퍼센트 계산 (둘 다 0점이거나 동률이면 50:50)
 function getPercent(a: number, b: number): [number, number] {
   const total = a + b;
   if (total === 0) return [50, 50];
@@ -117,7 +116,6 @@ export default function Home() {
     setStep(1);
   };
 
-  // type이 "NEUTRAL"이면 점수 변동 없이 다음 문항으로 이동
   const handleAnswer = (type: string) => {
     const nextScores = { ...scores };
     if (type !== "NEUTRAL") {
@@ -207,7 +205,6 @@ export default function Home() {
     ? otherMembers.filter((m) => matchRule.bad.includes(m.mbti))
     : [];
 
-  // 4개 지표 퍼센트 데이터 (공유 링크로 들어온 경우에는 표시 생략)
   const [ePct, iPct] = getPercent(scores.E, scores.I);
   const [sPct, nPct] = getPercent(scores.S, scores.N);
   const [tPct, fPct] = getPercent(scores.T, scores.F);
@@ -330,7 +327,7 @@ export default function Home() {
         </div>
       )}
 
-      {/* 2. 질문 진행 화면 (3지선다: A / 애매해요 / B) */}
+      {/* 2. 질문 진행 화면 (문항별 맞춤 3지선다) */}
       {step > 0 && step <= totalQ && activeQuestions[step - 1] && (
         <div className="w-full max-w-md my-auto bg-white rounded-3xl shadow-2xl p-6 sm:p-8 text-center relative overflow-hidden">
           <div className="w-full bg-slate-100 h-2 rounded-full mb-4 overflow-hidden">
@@ -354,29 +351,19 @@ export default function Home() {
           </h2>
 
           <div className="space-y-3">
-            {/* 첫 번째 선택지 (A) */}
-            <button
-              onClick={() => handleAnswer(activeQuestions[step - 1].options[0].type)}
-              className="w-full p-4 text-left border-2 border-slate-200 active:border-indigo-600 active:bg-indigo-50 sm:hover:border-indigo-500 sm:hover:bg-indigo-50/70 active:scale-[0.99] rounded-2xl transition text-slate-700 font-semibold text-[14px] sm:text-[15px] leading-snug break-keep cursor-pointer touch-manipulation"
-            >
-              {activeQuestions[step - 1].options[0].text}
-            </button>
-
-            {/* 가운데 중립 선택지 (애매한 경우) */}
-            <button
-              onClick={() => handleAnswer("NEUTRAL")}
-              className="w-full py-3 px-4 text-center border-2 border-dashed border-slate-300 bg-slate-50 active:border-amber-500 active:bg-amber-50 sm:hover:border-slate-400 sm:hover:bg-slate-100 active:scale-[0.99] rounded-2xl transition text-slate-500 font-bold text-[13.5px] cursor-pointer touch-manipulation"
-            >
-              🤔 애매해요 / 상황에 따라 달라요
-            </button>
-
-            {/* 두 번째 선택지 (B) */}
-            <button
-              onClick={() => handleAnswer(activeQuestions[step - 1].options[1].type)}
-              className="w-full p-4 text-left border-2 border-slate-200 active:border-indigo-600 active:bg-indigo-50 sm:hover:border-indigo-500 sm:hover:bg-indigo-50/70 active:scale-[0.99] rounded-2xl transition text-slate-700 font-semibold text-[14px] sm:text-[15px] leading-snug break-keep cursor-pointer touch-manipulation"
-            >
-              {activeQuestions[step - 1].options[1].text}
-            </button>
+            {activeQuestions[step - 1].options.map((option, idx) => (
+              <button
+                key={idx}
+                onClick={() => handleAnswer(option.type)}
+                className={
+                  option.type === "NEUTRAL"
+                    ? "w-full p-3.5 text-left border-2 border-dashed border-slate-300 bg-slate-50 active:border-amber-500 active:bg-amber-50 sm:hover:border-slate-400 sm:hover:bg-slate-100 active:scale-[0.99] rounded-2xl transition text-slate-600 font-semibold text-[13.5px] sm:text-[14.5px] leading-snug break-keep cursor-pointer touch-manipulation"
+                    : "w-full p-4 text-left border-2 border-slate-200 active:border-indigo-600 active:bg-indigo-50 sm:hover:border-indigo-500 sm:hover:bg-indigo-50/70 active:scale-[0.99] rounded-2xl transition text-slate-700 font-semibold text-[14px] sm:text-[15px] leading-snug break-keep cursor-pointer touch-manipulation"
+                }
+              >
+                {option.text}
+              </button>
+            ))}
           </div>
         </div>
       )}
@@ -412,7 +399,6 @@ export default function Home() {
               "{results[finalType].nickname}"
             </h2>
 
-            {/* 내 성향 강도(%) 막대그래프 */}
             {hasScoreData && (
               <div className="bg-slate-50 border border-slate-200/80 p-3.5 rounded-2xl mb-4 text-left space-y-2.5">
                 <span className="text-xs font-black text-slate-700 block">
@@ -443,7 +429,6 @@ export default function Home() {
               {results[finalType].desc}
             </div>
 
-            {/* 실시간 요놈스 멤버 궁합 매칭 박스 */}
             <div className="bg-indigo-50/70 border border-indigo-100 p-3.5 rounded-2xl mb-4 text-left">
               <div className="mb-2">
                 <span className="text-xs font-black text-indigo-900">
@@ -530,21 +515,22 @@ export default function Home() {
               )}
             </div>
 
-            <div className="space-y-3">
-            {activeQuestions[step - 1].options.map((option, idx) => (
+            <div className="space-y-2.5">
               <button
-                key={idx}
-                onClick={() => handleAnswer(option.type)}
-                className={
-                  option.type === "NEUTRAL"
-                    ? "w-full p-3.5 text-left border-2 border-dashed border-slate-300 bg-slate-50 active:border-amber-500 active:bg-amber-50 sm:hover:border-slate-400 sm:hover:bg-slate-100 active:scale-[0.99] rounded-2xl transition text-slate-600 font-semibold text-[13.5px] sm:text-[14.5px] leading-snug break-keep cursor-pointer touch-manipulation"
-                    : "w-full p-4 text-left border-2 border-slate-200 active:border-indigo-600 active:bg-indigo-50 sm:hover:border-indigo-500 sm:hover:bg-indigo-50/70 active:scale-[0.99] rounded-2xl transition text-slate-700 font-semibold text-[14px] sm:text-[15px] leading-snug break-keep cursor-pointer touch-manipulation"
-                }
+                onClick={() => copyShareLink(finalType)}
+                className="w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white font-bold rounded-xl transition cursor-pointer text-sm shadow-md shadow-indigo-100"
               >
-                {option.text}
+                {copied ? "✅ 복사 완료! 요놈스 단톡방에 붙여넣으세요" : "🔗 내 결과 링크 복사해서 단톡방에 공유하기"}
               </button>
-            ))}
+              <button
+                onClick={resetTest}
+                className="w-full py-3 bg-slate-100 hover:bg-slate-200 active:scale-[0.98] text-slate-700 font-bold rounded-xl transition cursor-pointer text-sm"
+              >
+                {sharedResult ? "나도 테스트 해보기 (랜덤 20문항)" : "새로운 20문항으로 다시 하기 🔄"}
+              </button>
+            </div>
           </div>
+        </div>
       )}
 
       <footer style={{ color: "#94a3b8" }} className="mt-5 text-xs text-center">
